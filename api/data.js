@@ -1,4 +1,4 @@
-import { get, put, del, BlobPreconditionFailedError } from '@vercel/blob';
+import { get, head, put, del, BlobNotFoundError, BlobPreconditionFailedError } from '@vercel/blob';
 
 const LEGACY_PATH = 'sala-lectura/state.json';
 const META_PATH = 'sala-lectura/meta-v2.json';
@@ -59,6 +59,17 @@ async function readJson(path) {
     return { value: JSON.parse(r.text), etag: r.etag };
   } catch (e) {
     throw new Error(`${path} no es JSON válido: ${e.message}`);
+  }
+}
+
+// ETag oficial para ifMatch. El de get() viene de la descarga y, cuando la CDN
+// comprime el archivo, llega como W/"..." y put() lo rechaza siempre.
+async function currentEtag(path) {
+  try {
+    return (await head(path)).etag;
+  } catch (e) {
+    if (e instanceof BlobNotFoundError) return undefined;
+    throw e;
   }
 }
 
@@ -147,9 +158,11 @@ async function loadMetaWithEtag() {
 // si otra petición cambió el índice entretanto, se vuelve a leer y reaplicar.
 async function updateMeta(mutator) {
   for (let attempt = 0; attempt < META_RETRIES; attempt++) {
+    // El ETag se pide ANTES de leer: si alguien escribe entre medias,
+    // la escritura condicional falla y se reintenta.
+    const etag = await currentEtag(META_PATH);
     const loaded = await loadMetaWithEtag();
     const meta = loaded ? loaded.meta : { version: 2, topics: [], dashboards: [] };
-    const etag = loaded ? loaded.etag : undefined;
 
     const result = mutator(meta, !loaded);
     meta.version = 2;

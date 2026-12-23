@@ -3632,8 +3632,8 @@ footer{
 ];
 
 // Actualizar estos dos valores en cada publicación de la página.
-var APP_VERSION = 'v0.005';
-var APP_UPDATED = '17/11/2026';
+var APP_VERSION = 'v0.006';
+var APP_UPDATED = '23/12/2026';
 
 var activeFilter = 'all';
 var dashIndex = []; // [{id, title, topic, date}] (html solo temporalmente para contenido semilla/nuevo)
@@ -3765,6 +3765,8 @@ async function apiWrite(payload, password){
       msg = data.error; // configuración del servidor (Blob / ADMIN_PASSWORD)
     } else if(res.status >= 500){
       msg = 'Error del servidor o de Vercel Blob (HTTP ' + res.status + ').';
+      // Causa visible en pantalla: en tablet o móvil no hay consola.
+      if(data && data.detail && data.detail.message) msg += ' Causa: ' + data.detail.message;
     } else if(data && data.error){
       msg = data.error;
     } else {
